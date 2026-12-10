@@ -5904,6 +5904,22 @@ cancelar o reprogramar. El patrón exige que el mensaje completo sea la
 negativa, porque una respuesta como "no hay problema, confirmo" empieza con
 la misma palabra y significa lo contrario.
 
+El mismo defecto afectaba a la reprogramación que propone el profesional
+(TASK-227): el paciente recibía la pregunta, pero su respuesta no producía
+ningún efecto. Se incorporaron dos herramientas, una para aceptar y otra para
+rechazar, y las propuestas abiertas se agregaron al prompt de sistema junto a
+las confirmaciones, porque un "si" sólo puede interpretarse sabiendo cuántas
+preguntas hay pendientes; cuando hay más de una, el bot consulta a cuál se
+responde. La propuesta debe pertenecer al número que escribe, ya que su
+identificador lo elige el modelo. El control sobre la negativa se extendió a la
+aceptación con un criterio más amplio que el de la confirmación: aceptar mueve
+un turno que el paciente no pidió mover, mientras que un rechazo de más sólo
+cuesta volver a preguntar. Como el SRS no fija un plazo de respuesta, se
+definió que la propuesta vence a las 24 horas, o antes si llega alguno de los
+dos horarios, y que el turno permanece en el original. En ambos casos, el
+rechazo y el vencimiento, el profesional recibe un aviso en la aplicación,
+porque de lo contrario no sabría que el cambio que propuso no se realizó.
+
 El modelo de lenguaje sobre el que se construyó el adaptador también tuvo que
 cambiarse. OpenAI anunció el 14 de octubre de 2026 la deprecación de GPT-4o
 mini, con retiro de la API el 14 de enero de 2027, y nombró a GPT-6 Luna como
