@@ -5832,9 +5832,9 @@ arrastraría contexto ajeno a la consulta en curso, y por conservar la
 herramienta de identificación como único camino, de modo que las reglas
 que ella aplica —datos obligatorios faltantes, actualización de datos de
 contacto, profesionales del paciente— no tuvieran que replicarse. El
-número se compara tal como está guardado, lo que cubre a todo paciente dado
-de alta por el chatbot; los registros importados de planillas con otro
-formato de teléfono siguen identificándose por DNI.
+número se comparaba inicialmente tal como estaba guardado, lo que cubría a
+todo paciente dado de alta por el chatbot, pero no a los registros cargados
+con otro formato de teléfono, límite que se resolvió más adelante (TASK-228).
 
 Una corrección posterior (TASK-218) atendió los mensajes que no son texto.
 El webhook ya los distinguía, pero solo para descartarlos: respondía 200 a
@@ -5919,6 +5919,20 @@ definió que la propuesta vence a las 24 horas, o antes si llega alguno de los
 dos horarios, y que el turno permanece en el original. En ambos casos, el
 rechazo y el vencimiento, el profesional recibe un aviso en la aplicación,
 porque de lo contrario no sabría que el cambio que propuso no se realizó.
+
+Estas funciones dependían de reconocer el número que escribe, y la comparación
+exacta fallaba ante cualquier diferencia de formato con el celular de la ficha,
+que se carga como texto libre (TASK-228). Se definió una única regla que lleva
+ambos números a una misma forma antes de compararlos, utilizada en los tres
+lugares que identifican al paciente por su teléfono. Se optó por normalizar al
+comparar y no al guardar, porque de ese modo quedan cubiertos los registros
+existentes sin una migración ni una copia del dato que pueda desactualizarse;
+el costo, leer los celulares del padrón en cada mensaje, es aceptable para una
+sola clínica. La interpretación se apoya en una biblioteca especializada, dado
+que el "15" de los celulares argentinos se ubica después de una característica
+de longitud variable y quitarlo exige conocer cuáles existen. Un número que no
+se puede interpretar, por ejemplo por carecer de característica, no coincide
+con ningún paciente: suponer la que falta podría identificar a otra persona.
 
 El modelo de lenguaje sobre el que se construyó el adaptador también tuvo que
 cambiarse. OpenAI anunció el 14 de octubre de 2026 la deprecación de GPT-4o
