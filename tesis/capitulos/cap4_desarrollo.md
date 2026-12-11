@@ -5305,6 +5305,15 @@ puertos, tanto el cliente del SDK de `openai` como la función `fetch` de
 de modo que "el modo simulado no llama a ninguna API externa" queda
 comprobado contra el límite real de red.
 
+El modo real reveló más adelante una limitación de la propia suite
+(TASK-230): las pruebas conservaban el límite de cinco segundos que Jest
+aplica por defecto, insuficiente para conversaciones que encadenan varias
+llamadas al modelo. En las mediciones, entre tres y seis pruebas se cortaban
+en cada corrida, y la respuesta tardía de una prueba interrumpida llegó a
+alterar el resultado de la siguiente. Se elevó el límite a 60 segundos sólo
+en ese modo, tras lo cual no volvieron a registrarse cortes; el modo
+simulado, que es el que corre en integración continua, no se modificó.
+
 Intentar validar el criterio de aceptación de que la suite corra en
 integración continua sin credenciales expuso un defecto anterior a esta
 tarea: `openAiClientProvider` y `WhatsAppCloudAdapter` leen sus variables
