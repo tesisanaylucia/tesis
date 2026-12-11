@@ -6283,6 +6283,20 @@ el barrido pasó a recoger también los códigos ad-hoc vencidos sin ningún
 caso especial, con la misma consulta por estado activo y ventana vencida
 de siempre.
 
+Ese diseño dejaba, sin embargo, una asimetría que se corrigió más adelante
+(TASK-241): la organización de un código por turno la verificaba la base de
+datos, mientras que la de un código ad-hoc provenía de la sesión de quien lo
+pedía, sin ninguna restricción que la respaldara. Se resolvió tomando como
+padre del código ad-hoc al usuario solicitante, mediante una columna
+`requestedByUserId` y una clave foránea compuesta hacia `User` que obliga a
+que ambos pertenezcan a la misma organización. Se prefirió referenciar al
+usuario y no al profesional porque un administrador también puede pedir una
+apertura ad-hoc y su cuenta no tiene ningún profesional asociado. Una
+restricción adicional exige que cada código tenga exactamente un padre, el
+turno o el solicitante. La columna de organización se conservó, aun siendo
+deducible, porque es la que sostiene el acotamiento automático de las
+consultas.
+
 Figuras pendientes: diagrama de secuencia del envío del código al confirmar
 (código activo → plantilla `ACCESS_CODE_DELIVERY` → `MessagingPort`, frente
 a la rama sin código, que no envía nada); diagrama de secuencia de la
