@@ -6494,6 +6494,18 @@ temporal: la tarea que valide la integración real contra la cerradura y el
 gateway de la clínica debe retirar el adaptador, la factoría de selección y
 la variable de entorno, restituyendo la ligadura directa que existía antes.
 
+La prueba que resguarda esa selección resultó ella misma sensible al
+entorno que debía simular (TASK-229). El caso de la variable sin definir se
+expresaba suministrando un valor indefinido, que el servicio de
+configuración de NestJS no interpreta como ausencia sino como indicación de
+seguir buscando en las variables del proceso; en un equipo cuyo archivo de
+entorno local activara el adaptador de prueba, la verificación fallaba sin
+que hubiera defecto alguno en el código. Se optó por aislar por completo la
+configuración del módulo de prueba, en lugar de limpiar sólo esa variable,
+y por ejecutar los casos con el entorno deliberadamente puesto en el valor
+adverso, de modo que una pérdida futura del aislamiento se detecte también
+en integración continua, donde no existe archivo de entorno local.
+
 ## 4.9 Endurecimiento, cumplimiento y piloto
 
 Antes de continuar con los módulos siguientes se realizó una auditoría del
