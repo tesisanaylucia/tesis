@@ -429,6 +429,22 @@ señalado por la auditoría, dos decisiones administrativas independientes
 con su propio momento, sin que nada en el documento de requisitos ni en el
 código existente sujetara la segunda a la primera.
 
+La construcción del panel web de administración mostró que el ciclo de vida de
+las cuentas estaba incompleto: podían crearse, pero no modificarse ni darse de
+baja (TASK-232). Se incorporaron la edición del correo, el restablecimiento de
+la contraseña, la baja y la reactivación, todas reservadas a un administrador y
+registradas en la auditoría. Como el sistema no envía correo electrónico, se
+descartó una recuperación autónoma de la contraseña: quien la olvida recurre a
+un administrador, y cada usuario puede luego cambiar la propia confirmando la
+actual. Esa confirmación también se exige a los administradores, dado que sin
+ella una sesión robada bastaría para apropiarse de la cuenta. La baja se
+resolvió como un borrado lógico, porque los registros de auditoría referencian
+a la cuenta que los originó. Tanto la baja como el cambio de contraseña
+revocan las sesiones abiertas mediante el mecanismo de versión del token ya
+descripto. Se impidió además que un administrador se dé de baja a sí mismo, y
+la operación se ejecuta en una transacción serializable, de modo que la
+organización no pueda quedar sin ninguna cuenta administradora.
+
 ## 4.2 Profesionales
 
 El primer módulo de negocio construido sobre las fundaciones fue el de
@@ -1127,6 +1143,23 @@ adoptado para la restricción —un `400` y no un `409`, por tratarse de una
 entrada redundante y no de una concurrencia entre escrituras—, de modo que
 los dos caminos de alta de una matrícula, incremental e inline, respondieran
 igual ante la misma violación.
+
+El catálogo de especialidades, del que depende todo profesional, solo podía
+cargarse hasta entonces desde la base de datos, por lo que una clínica nueva no
+tenía forma de registrar a su primer profesional desde la interfaz (TASK-232).
+Se incorporaron su consulta, abierta a cualquier usuario autenticado, y su
+alta, edición y baja, reservadas a un administrador. Se siguió el diseño del
+catálogo de obras sociales, con la diferencia de que las especialidades
+pertenecen a cada organización. La baja de una especialidad en uso la rechaza
+la propia restricción referencial de la base de datos, que se informa como un
+conflicto.
+
+La reactivación de un profesional dado de baja, por su parte, estaba disponible
+pero resultaba inalcanzable desde el panel, porque el listado devolvía
+únicamente los activos (TASK-242). Se le incorporó un filtro de estado que
+permite consultar los dados de baja, reservado a un administrador por ser quien
+puede reactivarlos. El chatbot mantuvo su consulta propia, que no admite ese
+filtro, de modo que un profesional dado de baja no pueda ofrecerse a un paciente.
 
 ## 4.3 Pacientes
 
@@ -3795,6 +3828,19 @@ hallazgo cuyo objeto era lo que el bot dice. Mientras tanto el paciente
 tiene un camino que funciona de punta a punta, que el manual de flujos le
 ofrece: cancelar la primera sesión, que ahora se cancela entera, y
 reservarla de nuevo, que la vuelve a colocar como par.
+
+El mismo panel puso en evidencia dos limitaciones de la reprogramación
+propuesta por la clínica, que requiere la aceptación del paciente (TASK-232).
+La primera es que esa aceptación solo podía llegar por WhatsApp, de manera que
+un paciente sin teléfono registrado nunca podía darla. Se agregó entonces la
+posibilidad de que el personal consulte las propuestas sin responder y registre
+la respuesta obtenida por otro medio; cada profesional accede únicamente a las
+de su propia agenda. La respuesta recorre el mismo camino que la del paciente,
+incluida la comprobación de que el turno efectivamente cambió de horario. La
+segunda es que un fallo en el envío del mensaje interrumpía la operación antes
+de registrar la propuesta. Se invirtió el orden, registrando primero y avisando
+después, y la respuesta informa si el aviso pudo enviarse, para que la clínica
+sepa cuándo debe comunicarse por teléfono.
 
 ## 4.5 Notificaciones y Scheduler
 
