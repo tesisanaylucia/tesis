@@ -2137,6 +2137,27 @@ el endpoint del consentimiento, de modo que ambos no pueden contestar
 distinto. Prisma trae esos registros en una sola consulta para toda la
 página, lo que se comprobó contando las consultas emitidas.
 
+Sobre esas lecturas se construyó en el panel la ficha del paciente: una
+pantalla con sus datos personales y su cobertura, el estado del
+consentimiento, los profesionales que lo atienden con su tipo y su
+prioridad, sus próximos turnos y su historial, con el estado y el pago de
+cada uno, y, para el administrador, el historial de cambios. No requirió
+ningún endpoint nuevo. La lectura del paciente, el listado de turnos
+filtrado por paciente y la auditoría ya existían, y cada uno ya aplicaba
+la restricción del profesional a sus propios pacientes, de modo que la
+pantalla no repite esa regla. Tampoco puede mostrar información clínica,
+porque ninguna lectura de pacientes incluye las observaciones del
+profesional, y la auditoría guarda los nombres de los campos modificados,
+no sus valores. Una decisión de la pantalla se desprende del derecho de
+acceso descrito en la sección 4.9: consultar la auditoría de un paciente
+queda registrado en esa misma auditoría. Si el historial se cargara al
+abrir la ficha, cada visita dejaría una entrada aunque nadie lo hubiera
+leído, así que se carga sólo cuando el administrador lo pide. La ficha
+tiene una dirección propia que se puede guardar, y como la sesión del
+panel termina al cerrar la pestaña, el ingreso devuelve a esa ficha
+después de autenticarse. Para eso acepta sólo la forma de una sección del
+panel, nunca una dirección cualquiera.
+
 ## 4.4 Motor de Turnos
 
 El módulo de Turnos comenzó, igual que Profesionales y Pacientes antes que él, por
