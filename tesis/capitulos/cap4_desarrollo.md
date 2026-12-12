@@ -3932,6 +3932,35 @@ de registrar la propuesta. Se invirtió el orden, registrando primero y avisando
 después, y la respuesta informa si el aviso pudo enviarse, para que la clínica
 sepa cuándo debe comunicarse por teléfono.
 
+El último agregado a este módulo no cambia ninguna regla de la agenda: la
+lee para informar cómo viene funcionando la clínica (TASK-248). Se agregó un
+reporte, sólo para la administración, que para un período y para cada
+profesional cuenta los turnos dados, los atendidos, las ausencias sin aviso,
+las cancelaciones por motivo y los pendientes, junto con la ocupación,
+entendida como las horas reservadas sobre las horas disponibles. Cada
+reporte incluye también el período anterior de igual duración, para
+compararlos, y puede descargarse como planilla. El panel lo presenta en una
+pantalla con indicadores, dos gráficos y sus tablas equivalentes, pendiente
+de incorporar como Figura 62.
+
+La regla central del conteo es que la unidad es la sesión y no la fila. La
+primera sesión de un paciente nuevo, que el motor guarda como dos turnos
+contiguos, se cuenta una sola vez, reconocida con el mismo criterio que ya
+usaba la capa conversacional para informarla como un único turno. Todo
+turno con fecha dentro del período entra en exactamente una categoría, de
+modo que los turnos dados son siempre la suma de las demás y los totales
+coinciden con la agenda del mismo período. La ocupación se mide sobre la
+misma grilla con la que el motor ofrece horarios —los horarios de atención
+sin feriados ni ausencias—, contada en turnos y no en horas de reloj, para
+que una agenda completa con intervalos entre sesiones dé el cien por
+ciento. Un turno dado fuera de esa grilla, como la franja extra de una
+primera sesión, suma a la vez a lo reservado y a lo disponible, porque esa
+hora existió por haberse dado. El cálculo quedó en una función pura,
+separada de la lectura de datos, para poder verificar cada regla sin base
+de datos. Queda una limitación: las horas disponibles se calculan con los
+horarios actuales de cada profesional, porque el sistema no guarda su
+historial, de modo que un período pasado se mide con el horario vigente.
+
 ## 4.5 Notificaciones y Scheduler
 
 El módulo de Notificaciones y recordatorios se abrió con el motor de
