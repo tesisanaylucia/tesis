@@ -445,6 +445,45 @@ descripto. Se impidió además que un administrador se dé de baja a sí mismo, 
 la operación se ejecuta en una transacción serializable, de modo que la
 organización no pueda quedar sin ninguna cuenta administradora.
 
+La misma revisión mostró que las reglas de funcionamiento guardadas como
+configuración por inquilino no se podían consultar, y que sólo los meses de
+inactividad podían modificarse sin editar la base de datos (TASK-244). Se
+incorporaron una lectura y una edición parcial de los cuatro parámetros
+vigentes (horas mínimas para cancelar, horas del recordatorio, edad mínima de
+atención y meses de inactividad), reservadas a un administrador. Ambas
+operaciones recorren una única lista que asocia cada campo con su clave de
+configuración y su valor por defecto, de modo que ningún parámetro pueda
+quedar legible pero no editable. La lectura informa el valor que el sistema
+efectivamente aplica: pasa por el mismo control que usan los módulos que
+consumen cada regla, por lo que una organización que nunca fijó un parámetro,
+o que guarda un valor mal formado, ve el valor por defecto. Cada parámetro
+admite un rango justificado. El del recordatorio, por ejemplo, se deriva de
+las ventanas de los dos procesos programados, para que el recordatorio no
+coincida con el pedido de confirmación del día anterior, un choque que ya
+había obligado a corregir el valor por defecto. Un valor fuera de rango se
+rechaza con un mensaje que nombra el campo, la unidad y los límites. Todas las
+escrituras de un pedido y su registro de auditoría se confirman en una misma
+transacción, y el registro nombra los campos modificados sin sus valores.
+Como cada módulo lee la configuración en el momento de usarla, el cambio rige
+desde la consulta siguiente sin reiniciar el servidor.
+
+La misma revisión detectó que el token de acceso, de una hora de duración, no
+se renovaba, por lo que la sesión se cortaba aunque el panel estuviera en uso
+(TASK-246). Se incorporó una operación que, a partir de un token todavía
+vigente, emite uno nuevo para la misma cuenta, organización y rol. Se descartó
+un esquema de tokens de renovación guardados en el servidor, ya desestimado al
+diseñar la revocación: como la renovación exige un token válido, pasa por el
+mismo control de versión que cualquier otro pedido, de modo que una cuenta dada
+de baja, con la contraseña cambiada o que cerró sesión no puede renovarla. El
+token registra además el momento del ingreso, que cada renovación conserva, y
+la sesión no se renueva una vez cumplida su duración máxima (doce horas por
+defecto); ningún token renovado vence después de ese límite. La inactividad
+sigue a cargo del panel, que renueva el token sólo si hubo actividad reciente
+y mantiene su cierre tras treinta minutos sin uso; un token que nadie renueva
+simplemente vence. Los tokens emitidos antes del cambio, que no registran el
+momento del ingreso, cuentan la sesión desde su fecha de emisión, por lo que
+los clientes existentes siguen funcionando.
+
 ## 4.2 Profesionales
 
 El primer módulo de negocio construido sobre las fundaciones fue el de
@@ -2067,6 +2106,36 @@ hora del turno; auditoría de un paciente, ordenada por su marca de
 tiempo), pero corregirlos quedó fuera del alcance de este hallazgo, que
 nombraba únicamente el listado de pacientes, y se deja señalado como un
 hallazgo colateral para una auditoría futura.
+
+Con el panel de administración en uso apareció una limitación del mismo
+listado: sólo buscaba por DNI exacto, y la recepción no busca así. Busca
+por apellido, por parte del nombre o por el teléfono que el paciente dicta.
+El panel lo resolvía trayendo el padrón completo y filtrando en el
+navegador, y además consultaba el consentimiento de cada fila visible por
+separado. La corrección llevó ambas cosas al servidor. El listado acepta
+un texto de búsqueda que se parte en palabras, y cada palabra tiene que
+aparecer en el nombre, el apellido, el DNI o el celular. Nombre y apellido
+se comparan sin distinguir mayúsculas ni acentos, mediante la extensión
+`unaccent` de PostgreSQL; DNI y celular, sólo por sus dígitos, porque el
+celular se carga a mano con cualquier separador. Como Prisma no expone esa
+extensión, la búsqueda es una consulta SQL directa, y eso tiene una
+consecuencia sobre el aislamiento entre inquilinos: una consulta directa no
+pasa por la extensión del cliente que filtra por organización (sección
+4.1), así que filtra la organización explícitamente y se niega a ejecutarse
+sin una en contexto. Para que esa excepción no se extienda al resto de las
+reglas, la consulta sólo devuelve los identificadores que coinciden, y el
+listado de siempre aplica sobre ellos la restricción del profesional a sus
+propios pacientes, la baja lógica, el filtro de consentimiento pendiente,
+el orden y la paginación. El total y las páginas siguen saliendo de una
+única consulta, cualquiera sea la combinación de filtros. Se descartó
+guardar una columna normalizada para buscar, por el mismo motivo por el que
+la comparación de teléfonos de la capa conversacional (sección 4.6)
+normaliza al comparar: cada alta, edición e importación tendría que
+mantenerla al día. Cada paciente del listado informa, además, su
+consentimiento, derivado del último registro con la misma función que usa
+el endpoint del consentimiento, de modo que ambos no pueden contestar
+distinto. Prisma trae esos registros en una sola consulta para toda la
+página, lo que se comprobó contando las consultas emitidas.
 
 ## 4.4 Motor de Turnos
 
@@ -6574,6 +6643,58 @@ configuración del módulo de prueba, en lugar de limpiar sólo esa variable,
 y por ejecutar los casos con el entorno deliberadamente puesto en el valor
 adverso, de modo que una pérdida futura del aislamiento se detecte también
 en integración continua, donde no existe archivo de entorno local.
+
+La última incorporación al módulo atiende a la administración de la clínica
+más que al flujo de turnos (TASK-243). Hasta entonces el panel podía generar
+un código ad-hoc y abrir la puerta, pero lo emitido no podía consultarse ni
+anularse, y no había forma de saber quién había abierto. Se agregaron tres
+rutas reservadas al rol administrador: el listado paginado de los códigos
+emitidos, la revocación manual de un código vigente y el historial de la
+cerradura filtrable por fecha.
+
+El listado distingue los códigos de turno de los ad-hoc y nunca devuelve el
+PIN ni el identificador del passcode en TTLock: la consulta nombra columna
+por columna lo que lee, de modo que ninguno de los dos campos cifrados puede
+llegar a la respuesta por omisión. Informa además un estado *efectivo*: un
+código todavía activo en la base cuya ventana ya cerró se presenta como
+vencido aunque el barrido periódico aún no lo haya marcado, y el filtro por
+estado aplica el mismo criterio, para que lo que se pide y lo que se muestra
+no puedan contradecirse.
+
+La revocación manual invierte deliberadamente el contrato de la revocación
+asociada a un turno. Aquélla acompaña una cancelación o reprogramación y
+marca el código como anulado aunque la cerradura no responda, porque no
+puede trabar el cambio del turno. En el panel, en cambio, revocar es todo el
+pedido, y lo que el requisito exige es lo contrario: si el proveedor falla,
+el código no debe figurar como revocado, ya que seguiría abriendo la puerta
+mientras el sistema afirma que no. Por eso primero se elimina el passcode de
+la cerradura y sólo después se actualiza la fila, con el asiento
+`ACCESS_CODE_REVOKE` en la misma transacción; una falla del proveedor se
+informa como 503, deja el código activo y se registra como
+`ACCESS_CODE_ERROR`. Un código ya vencido o revocado se rechaza con un 409
+antes de llamar a la cerradura, y la actualización final se condiciona a
+que el código siga activo, de modo que una revocación concurrente o el
+barrido de vencimiento no produzcan un segundo asiento.
+
+El historial se construyó sobre el registro de auditoría y no sobre
+`LockLog`, que hasta ahora era la bitácora operativa de la cerradura. La
+razón es doble: `LockLog` no guarda quién realizó cada acción, que es
+precisamente lo que el requisito pide ver, y la apertura remota no deja
+ninguna fila en él, porque no tiene código ni turno al cual asociarse. El
+registro de auditoría, en cambio, ya está acotado por organización y
+registra al actor de cada asiento. El historial reúne las aperturas remotas,
+los códigos ad-hoc, las revocaciones y los errores; la generación y el
+vencimiento de los códigos de turno quedan fuera por ser rutina, y ya se
+ven en el listado. De cada error se expone sólo su mensaje, ya que el
+detalle almacenado puede incluir el identificador del passcode. Las fechas
+del filtro se interpretan como días del reloj de la clínica, porque las
+marcas de tiempo de la auditoría son instantes reales y no la hora de pared
+rotulada como UTC que usan los turnos.
+
+En el panel de administración, la pantalla de cerradura muestra ahora ambas
+listas, con la acción de revocar en cada código vigente, y conserva la tabla
+de códigos recién generados como el único lugar donde un PIN puede leerse,
+sólo durante esa visita.
 
 ## 4.9 Endurecimiento, cumplimiento y piloto
 
