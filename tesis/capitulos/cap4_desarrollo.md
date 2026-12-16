@@ -4576,6 +4576,35 @@ que ya usaba la capa conversacional, para que lo que un job agrupa en la
 base de datos y lo que el chatbot agrupa en memoria no puedan llegar a
 diferir.
 
+Hasta este punto, un aviso que no llegaba al paciente sólo quedaba en los
+registros del servidor, de modo que la administración no se enteraba de que
+alguien no había recibido, por ejemplo, su pedido de confirmación o su
+código de acceso. La incorporación de un listado de avisos no entregados al
+panel de administración (TASK-250) partió de una característica de la
+plataforma de mensajería: WhatsApp rechaza muchos mensajes después de
+haberlos aceptado —el caso típico es un número que no tiene la aplicación—,
+y ese rechazo llega más tarde por el webhook, identificado únicamente por el
+id que la plataforma le asignó al mensaje. Por eso no alcanzaba con anotar
+los envíos que fallaban en el momento: el servicio de entrega, que desde la
+incorporación de las plantillas es el único punto por donde sale un mensaje
+iniciado por el sistema, pasó a registrar cada intento en una tabla propia,
+con ese id cuando el envío se aceptó y con el motivo cuando se rechazó, y el
+webhook pasó a marcar como fallido el aviso cuyo id informa la plataforma.
+El puerto de mensajería se amplió en consecuencia para devolver el id del
+mensaje y, ante un rechazo, el código de error del proveedor, sin que el
+dominio conozca la forma de las respuestas de Meta. La tabla nunca almacena
+el texto ni los parámetros del aviso, porque en ellos viaja el código de
+acceso, ni una copia del teléfono, que el panel toma del paciente; y
+escribirla nunca altera el resultado del envío, ya que el servicio de
+confirmación revierte su marca ante un error y lo haría también ante un
+registro fallido, enviando dos veces el mismo pedido. El código de error se
+traduce, mediante una función pura, a un conjunto reducido de motivos sobre
+los que la administración puede actuar, y el código original queda guardado
+para su análisis. Marcar un aviso como resuelto queda registrado en la
+propia fila y en la traza de auditoría, dentro de una misma transacción
+condicionada a que el aviso siga pendiente, de modo que entre dos
+administradores que resuelven a la vez prevalece el primero.
+
 ## 4.6 Capa conversacional y WhatsApp
 
 El Módulo 5 se abrió con el adaptador de IA (P5.1, TASK-46), la pieza que
@@ -5959,6 +5988,25 @@ filtro aplica solo la compuerta de aceptación de pacientes nuevos y no la de
 edad mínima: cuando la ficha no tiene fecha de nacimiento, ese pre-chequeo no
 rechaza sino que la pide, y ocultar al profesional habría suprimido ese
 diálogo.
+
+La misma herramienta se amplió después en la dirección opuesta (TASK-258): no
+para quitar opciones, sino para anticipar la que el paciente probablemente
+quiere. Un paciente recurrente de un profesional recibía igualmente la lista
+completa y debía elegir de nuevo. Cuando recibe el id del paciente, la
+herramienta marca ahora como habituales a los profesionales de los que ese
+paciente es recurrente y los devuelve primero; el flujo de reserva le ofrece
+entonces directamente turnos con ese profesional y solo le muestra el resto si
+pide atenderse con otro. El criterio es el tipo del vínculo y no el indicador
+de primera sesión que usa TASK-215, porque el tipo ya incorpora la regla de
+inactividad: quien dejó de concurrir durante más tiempo que el umbral vuelve a
+ser paciente nuevo de ese profesional, y presentárselo como "su profesional"
+contradiría lo que muestra su ficha. El comportamiento es una regla más de la
+organización, editable desde la pantalla de configuración del panel junto a
+las de TASK-244 y activada por defecto. Lo que cambia según esa regla es el
+dato que devuelve la herramienta y no el texto del prompt: con la regla
+desactivada nadie queda marcado y el paso del flujo se lee como antes, de modo
+que el modelo no puede ofrecer como habitual a un profesional que el sistema
+no marcó.
 
 Otro hallazgo de uso real (TASK-217) mostró que el bot ofrecía turnos que ya
 habían pasado, del mismo día o de días anteriores, aunque el cálculo de
