@@ -4576,6 +4576,39 @@ que ya usaba la capa conversacional, para que lo que un job agrupa en la
 base de datos y lo que el chatbot agrupa en memoria no puedan llegar a
 diferir.
 
+La corrección que permitió a la reserva disparar su propia solicitud de
+confirmación resolvió el problema para un único camino de escritura, y una
+revisión posterior encontró otros dos que podían dejar un turno reservado a
+menos de 23 horas sin solicitud (TASK-252). El primero es la reasignación
+desde la lista de espera: el turno que se le asigna al candidato que acepta
+nace reservado y, como una cancelación se admite hasta cuatro horas antes de
+la cita, suele quedar a muy pocas horas de distancia. El segundo es la
+reprogramación de un turno todavía no confirmado, que vacía la marca de
+solicitud enviada para que se pregunte por la fecha nueva, pero que, si esa
+fecha queda a menos de 23 horas, la deja fuera del alcance del job horario.
+En ambos casos el turno no llegaba nunca a confirmarse y, por lo tanto,
+tampoco recibía código de acceso, de modo que el paciente encontraba la
+puerta cerrada; ni siquiera la cancelación automática lo alcanzaba, porque
+esta sólo actúa sobre turnos cuya solicitud consta como enviada. La
+corrección trasladó la decisión de "pedir ahora o dejar al job" al servicio
+de confirmación compartido, ubicado en un módulo propio para que la lista de
+espera pudiera usarlo sin depender del módulo de turnos, que a su vez ya
+dependía de ella. Los tres caminos que pueden dejar un turno reservado —la
+reserva, la reasignación y la escritura de una reprogramación— lo invocan
+una vez confirmada su transacción. En la reprogramación, el enganche se ubicó
+en la escritura misma y no en la validación previa, porque esa escritura es
+la que comparten la reprogramación inmediata y la aceptación diferida de una
+propuesta, y se limitó a los turnos que siguen reservados: uno ya confirmado
+conserva su estado y recibe en la misma operación su código nuevo, de modo
+que preguntarle otra vez habría sido pedir una respuesta que el paciente ya
+dio. Por último, el job horario pasó a funcionar como red de seguridad: el
+límite inferior de su ventana dejó de ser 23 horas por delante y pasó a ser
+el instante de la corrida, conservando el superior en 25 horas. Cualquier
+camino, presente o futuro, que deje un turno reservado sin solicitud queda así
+cubierto en menos de una hora, y un envío fallido cuya marca se revirtió
+sigue reintentándose hasta la hora del turno y no sólo mientras este
+permanezca en la banda de 23 a 25 horas.
+
 Hasta este punto, un aviso que no llegaba al paciente sólo quedaba en los
 registros del servidor, de modo que la administración no se enteraba de que
 alguien no había recibido, por ejemplo, su pedido de confirmación o su
