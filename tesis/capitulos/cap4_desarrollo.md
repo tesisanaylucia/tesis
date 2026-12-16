@@ -4609,6 +4609,28 @@ cubierto en menos de una hora, y un envío fallido cuya marca se revirtió
 sigue reintentándose hasta la hora del turno y no sólo mientras este
 permanezca en la banda de 23 a 25 horas.
 
+La corrección del valor por defecto del recordatorio, descripta más arriba,
+cambió la constante del código pero no los datos ya guardados (TASK-253). La
+migración que había sembrado la regla en cada organización existente cargó
+24 horas, con el argumento de que coincidía con la ventana del pedido de
+confirmación, que es justamente la coincidencia que después se identificó
+como falla. Más tarde se limitó la configuración por el panel a un máximo de
+21 horas, pero tampoco eso alcanzó a esas filas. En las organizaciones
+anteriores a esa corrección, el recordatorio seguía saliendo alrededor de un
+día antes y sólo a los turnos ya confirmados, y el job lo aceptaba porque
+únicamente verificaba que el valor fuera un entero positivo. La corrección se
+hizo en dos niveles. Una migración de datos nueva lleva a dos horas sólo las
+filas que valen exactamente 24. Eso no pisa ninguna decisión de la clínica,
+porque el endpoint de configuración nunca permitió guardar ese valor: sólo
+pudo venir de la migración original. Esa migración no se modificó, porque ya
+estaba aplicada y alterarla habría cambiado su suma de verificación en cada
+base migrada; la explicación de por qué 24 era un error quedó en la nueva.
+Además, el job de recordatorio pasó a descartar cualquier valor por encima
+del mismo máximo que aplica el endpoint y a usar el valor por defecto, como ya
+hacía con un valor mal formado. Así, un valor cargado a mano en la base no
+puede reproducir el problema, y el endpoint y el job aplican una misma regla,
+definida una sola vez junto a las demás constantes del recordatorio.
+
 Hasta este punto, un aviso que no llegaba al paciente sólo quedaba en los
 registros del servidor, de modo que la administración no se enteraba de que
 alguien no había recibido, por ejemplo, su pedido de confirmación o su
