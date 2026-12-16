@@ -6794,6 +6794,53 @@ listas, con la acción de revocar en cada código vigente, y conserva la tabla
 de códigos recién generados como el único lugar donde un PIN puede leerse,
 sólo durante esa visita.
 
+Una revisión posterior del ciclo de vida del código mostró que una premisa
+de P6.3 no se cumplía (TASK-251). Aquella tarea presentaba el barrido de
+vencimiento como la red de seguridad de una revocación fallida: si al
+cancelar o reprogramar un turno la cerradura no confirmaba el borrado, el
+barrido lo eliminaría al cerrarse la ventana. Pero la revocación marcaba el
+código como anulado aunque la cerradura hubiera fallado, y el barrido sólo
+recorre los códigos activos, de modo que nadie volvía a intentar el borrado.
+El PIN seguía abriendo la puerta hasta el final de su ventana, que se
+extiende hasta una hora después del turno, y si el horario se reasignaba,
+el paciente que había cancelado y el nuevo tenían códigos válidos para la
+misma franja.
+
+La corrección agrega un estado intermedio, la baja pendiente
+(`REVOKE_PENDING`), para el código cuya revocación la cerradura no confirmó.
+La cancelación o reprogramación sigue sin trabarse por la cerradura: el
+código deja de ser el vigente del turno, se conservan el asiento de la baja,
+el registro del error en `LockLog` y en la auditoría y el aviso al
+profesional, pero la fila ya no afirma una anulación que no ocurrió. El
+mismo trabajo programado que vence los códigos suma un segundo barrido,
+independiente del primero, que reintenta cada quince minutos el borrado de
+los códigos pendientes. Si lo logra, el código pasa a anulado y el hecho
+queda en `LockLog` y en la auditoría, con una acción propia
+(`ACCESS_CODE_REVOKE_COMPLETED`) que el historial de la cerradura muestra
+separada de la baja que pidió una persona. Si falla, sólo registra el
+intento con su número correlativo y vuelve a probar en la corrida
+siguiente, sin repetir el aviso al profesional. Cuando se cierra la ventana
+sin haberlo logrado, deja de intentar y marca el código como anulado con un
+asiento que lo explica (`ACCESS_CODE_REVOKE_LAPSED`): para entonces la
+propia cerradura ya lo deshabilitó, porque cada passcode se crea con la
+fecha de fin igual al cierre de su ventana. Cada transición se condiciona a
+que el código siga pendiente, como en el resto de los trabajos programados,
+para que una revocación manual concurrente no produzca un segundo asiento.
+
+El estado nuevo alcanza a otros dos puntos. El control de unicidad del PIN
+de CER 5 cuenta los códigos pendientes igual que los activos, porque siguen
+instalados en la cerradura y un código nuevo con el mismo PIN en una franja
+superpuesta abriría la puerta a dos personas. Y la revocación manual del
+panel los acepta, de modo que la administración puede reintentar el borrado
+sin esperar al barrido; si el proveedor vuelve a fallar, el código sigue
+pendiente. El listado los muestra como «Baja pendiente» y, al igual que un
+código activo con la ventana cerrada se presenta como vencido, uno pendiente
+con la ventana cerrada se presenta ya como anulado. Quedaron fuera los
+passcodes que se descartan durante la generación, por colisión de PIN o por
+verificación fallida: no tienen fila que un barrido pueda encontrar, pero
+nadie recibió esos PIN y la cerradura los vence sola, por lo que sólo se
+corrigieron los comentarios del código que prometían lo contrario.
+
 ## 4.9 Endurecimiento, cumplimiento y piloto
 
 Antes de continuar con los módulos siguientes se realizó una auditoría del
