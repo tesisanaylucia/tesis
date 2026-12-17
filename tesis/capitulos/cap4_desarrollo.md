@@ -3987,6 +3987,35 @@ que las entradas y las ofertas no puedan aplicar reglas distintas. El
 rechazo queda así disponible también para la respuesta del paciente por
 WhatsApp, que es un ticket aparte (TASK-226).
 
+Con esas rutas disponibles se construyó una herramienta para recorrer el
+flujo completo en el entorno de desarrollo (TASK-260). Preparar a mano un
+profesional con la agenda llena y una lista de espera con candidatos válidos
+resultaba lento y propenso a errores, porque el ranking descarta sin aviso a
+quien no cumple las reglas. Se escribió entonces un script que, operando
+únicamente a través de la API, deja al profesional en reasignación
+automática, reserva todos los turnos libres de un rango de días y carga la
+lista de espera. Se descartó escribir directamente en la base, como hace la
+carga de datos del piloto, porque el objetivo era justamente ejercitar las
+reglas de negocio, la auditoría y los envíos reales. Esa misma decisión
+obligó a tratar la seguridad como requisito central: con la integración de
+WhatsApp activa, cada reserva y cada oferta llega a un teléfono real. Por
+eso las ofertas debían recaer sólo en pacientes cuyo número controla el
+equipo, y aquí apareció una sutileza. El orden de carga de la lista de
+espera no basta para garantizarlo, porque el ranking pondera primero la
+prioridad y el tipo de paciente y recién después la posición. El script
+reproduce entonces esa misma comparación y excluye a cualquier paciente no
+controlado que pudiera quedar por delante; si uno así ya figuraba en la
+lista, se detiene en lugar de borrarlo. La condición se exige para todos los
+controlados y no sólo para el primero, ya que cada rechazo traslada la
+oferta al siguiente candidato. Se sumaron otras salvaguardas: el script se
+niega a operar contra una dirección que no figure en una lista explícita de
+entornos permitidos, muestra su plan y pide confirmación antes de escribir,
+y es idempotente, porque los turnos ya reservados dejan de aparecer como
+libres y los pacientes ya cargados no se vuelven a agregar. La lógica de
+decisión quedó separada de las llamadas HTTP y cubierta por pruebas
+unitarias. La corrida completa contra el entorno de desarrollo queda
+pendiente de ejecución.
+
 ## 4.5 Notificaciones y Scheduler
 
 El módulo de Notificaciones y recordatorios se abrió con el motor de
