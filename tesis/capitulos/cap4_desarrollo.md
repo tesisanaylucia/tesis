@@ -3961,6 +3961,32 @@ de datos. Queda una limitación: las horas disponibles se calculan con los
 horarios actuales de cada profesional, porque el sistema no guarda su
 historial, de modo que un período pasado se mide con el horario vigente.
 
+La reasignación de turnos liberados recibió después el mismo tratamiento que
+las reprogramaciones (TASK-259). Una oferta de lista de espera sólo podía
+terminar de dos maneras: vencida por el job a las cuatro horas, o aceptada
+mediante una operación que únicamente invocaban las pruebas. No existía el
+rechazo explícito ni una forma de registrar la respuesta del candidato. Se
+agregó el rechazo al servicio de reasignación, por el mismo camino que el
+vencimiento: la oferta queda rechazada y el turno se ofrece de inmediato al
+siguiente candidato, o se libera la retención si no queda ninguno. Sobre
+esa operación y la de aceptación se expusieron tres rutas: una que lista
+las ofertas de un turno liberado o de un profesional con su estado, y dos
+que registran la aceptación o el rechazo. Las puede usar la administración
+o el profesional dueño del turno, nunca un colega. La aceptación recorre
+exactamente el camino que antes sólo ejercitaban las pruebas: reserva el
+turno, quita al candidato de la lista de espera y genera los avisos. Una
+oferta que ya no está pendiente se responde con un conflicto (409) y no con
+un error interno, y esa condición se verifica dos veces, antes de escribir
+y en la propia escritura, para cubrir el caso en que el job la venza en el
+mismo instante. Como en las reprogramaciones, un fallo en el aviso por
+WhatsApp posterior a la respuesta ya registrada no se informa como error,
+porque la respuesta ya quedó guardada y auditada, y repetirla no tendría
+efecto. La regla de acceso de la lista de espera, que hasta entonces
+vivía dentro del servicio de entradas, pasó a una función compartida para
+que las entradas y las ofertas no puedan aplicar reglas distintas. El
+rechazo queda así disponible también para la respuesta del paciente por
+WhatsApp, que es un ticket aparte (TASK-226).
+
 ## 4.5 Notificaciones y Scheduler
 
 El módulo de Notificaciones y recordatorios se abrió con el motor de
